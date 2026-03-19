@@ -1,0 +1,23 @@
+{
+  "name": "Underground",
+  "enemy_speed": 0.1,
+  "enemy_limit": 1,
+  "wait_time": 45,
+  "enemy_size": 2.0,
+  "show_hostage": true,
+  "enemy_spawn_points": [
+    {
+      "x": 25,
+      "y": 120,
+      "is_line": true,
+      "line_length": 30,
+      "line_angle": 0
+    }
+  ],
+  "hostage_spawn_points": [
+    {
+      "x": 90,
+      "y": 20
+    }
+  ]
+}

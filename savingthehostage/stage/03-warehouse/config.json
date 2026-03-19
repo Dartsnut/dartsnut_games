@@ -1,0 +1,31 @@
+{
+  "name": "Warehouse",
+  "enemy_speed": 0.05,
+  "enemy_limit": 5,
+  "wait_time": 51,
+  "enemy_size": 1.5,
+  "show_hostage": false,
+  "spawn_interval": 120,
+  "enemy_spawn_points": [
+    {
+      "x": 15,
+      "y": 110,
+      "is_line": true,
+      "line_length": 110,
+      "line_angle": 0
+    },
+    {
+      "x": 40,
+      "y": 68,
+      "is_line": true,
+      "line_length": 100,
+      "line_angle": 0
+    }
+  ],
+  "hostage_spawn_points": [
+    {
+      "x": 40,
+      "y": 40
+    }
+  ]
+}

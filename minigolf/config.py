@@ -1,0 +1,50 @@
+"""Configuration constants for the minigolf game."""
+
+# Screen dimensions
+SCREEN_WIDTH = 128
+SCREEN_HEIGHT = 160
+TILE_SIZE = 10
+GRID_SIZE = 13
+
+# FPS control
+FPS = 60
+
+# Surface dimensions
+MAIN_SURFACE_WIDTH = 128
+MAIN_SURFACE_HEIGHT = 128
+BALL_SURFACE_WIDTH = 128
+BALL_SURFACE_HEIGHT = 128
+SECONDARY_SURFACE_WIDTH = 64
+SECONDARY_SURFACE_HEIGHT = 32
+
+# Font settings
+WIN_TEXT_FONT_SIZE = 16
+
+# Animation durations (in milliseconds)
+ANIM_DURATION_MS = 750
+BLINK_DURATION_MS = 1000
+BALL_FADE_DURATION_MS = 1000
+OPENING_FRAME_DURATION_MS = 120
+WIN_FRAME_DURATION_MS = 200
+WIN_TEXT_APPEAR_DELAY_MS = 400
+WIN_TEXT_EASE_DURATION_MS = 600
+ZOOM_DURATION_MS = 750
+
+# Animation delays
+TILE_DELAY_MS = 10
+
+# Sound settings
+SOUND_COOLDOWN_MS = 150
+
+# Audio initialization
+AUDIO_FREQUENCY = 44100
+AUDIO_SIZE = -16
+AUDIO_CHANNELS = 2
+AUDIO_BUFFER = 512
+
+# Putting area settings
+PUTTING_AREA_SIZE = 30  # 3 tiles * 10 pixels per tile
+PUTTING_STATE_SIZE = 128  # Full putting state size
+
+# Scoring
+HOLE_PAR = 4

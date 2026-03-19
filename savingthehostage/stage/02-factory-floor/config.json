@@ -1,0 +1,32 @@
+{
+  "name": "Factory Floor",
+  "enemy_speed": 0.01,
+  "enemy_limit": 5,
+  "wait_time": 54,
+  "enemy_size": 1.5,
+  "show_hostage": false,
+  "scroll_speed": 0.1,
+  "spawn_interval": 120,
+  "enemy_spawn_points": [
+    {
+      "x": 15,
+      "y": 120,
+      "is_line": true,
+      "line_length": 110,
+      "line_angle": 0
+    },
+    {
+      "x": 40,
+      "y": 80,
+      "is_line": true,
+      "line_length": 80,
+      "line_angle": 0
+    }
+  ],
+  "hostage_spawn_points": [
+    {
+      "x": 60,
+      "y": 40
+    }
+  ]
+}

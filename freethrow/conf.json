@@ -1,0 +1,16 @@
+{
+  "id": "freethrow",
+  "type": "game",
+  "name": "Free Throw",
+  "author": "Dartsnut team",
+  "version": "0.0.1",
+  "description": "A free throw mini-game.",
+  "size": [
+    128,
+    160
+  ],
+  "fields": [],
+  "preview": [
+    ""
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "name": "Urban Escape",
+  "enemy_speed": 0.0,
+  "enemy_limit": 5,
+  "wait_time": 57,
+  "enemy_size": 1.5,
+  "show_hostage": false,
+  "scroll_speed": 0.08,
+  "spawn_interval": 120,
+  "enemy_spawn_points": [
+    {
+      "x": 70,
+      "y": 73,
+      "is_line": true,
+      "line_length": 30,
+      "line_angle": 0
+    },
+    {
+      "x": 20,
+      "y": 118,
+      "is_line": true,
+      "line_length": 80,
+      "line_angle": 0
+    }
+  ],
+  "hostage_spawn_points": [
+    {
+      "x": 100,
+      "y": 20
+    }
+  ]
+}

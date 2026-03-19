@@ -1,0 +1,7 @@
+{
+  "bomb_probability": 0.2,
+  "fruit_drop_speed": 1.0,
+  "total_fruits": 32,
+  "fruit_spawn_interval": 0.5,
+  "fruit_scale": 1.125
+}

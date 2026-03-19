@@ -1,0 +1,31 @@
+{
+  "name": "Tutorial",
+  "enemy_speed": 0.0,
+  "enemy_limit": 2,
+  "wait_time": 60,
+  "enemy_size": 1.8,
+  "show_hostage": false,
+  "spawn_interval": 120,
+  "enemy_spawn_points": [
+    {
+      "x": 30,
+      "y": 56,
+      "is_line": true,
+      "line_length": 35,
+      "line_angle": 0
+    },
+    {
+      "x": 30,
+      "y": 114,
+      "is_line": true,
+      "line_length": 75,
+      "line_angle": 0
+    }
+  ],
+  "hostage_spawn_points": [
+    {
+      "x": 80,
+      "y": 18
+    }
+  ]
+}
