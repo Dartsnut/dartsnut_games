@@ -1,0 +1,100 @@
+{
+  "window": {
+    "width": 128,
+    "height": 160
+  },
+  "path": [
+    [
+      3,
+      4
+    ],
+    [
+      0,
+      4
+    ],
+    [
+      0,
+      6
+    ],
+    [
+      3,
+      6
+    ],
+    [
+      3,
+      7
+    ],
+    [
+      0,
+      7
+    ]
+  ],
+  "enemy_types": {
+    "basic": {
+      "speed": 24.0,
+      "max_hp": 5
+    }
+  },
+  "waves": [
+    {
+      "enemy_type": "basic",
+      "count": 8,
+      "spawn_interval": 0.95
+    },
+    {
+      "enemy_type": "basic",
+      "count": 12,
+      "spawn_interval": 0.88
+    }
+  ],
+  "tower_spawns": [
+    {
+      "col": 1,
+      "row": 3,
+      "tower_type": "archer",
+      "tower_level": 1,
+      "range": 52.0,
+      "fire_rate": 1.05,
+      "damage": 1
+    },
+    {
+      "col": 2,
+      "row": 5,
+      "tower_type": "frost",
+      "tower_level": 1,
+      "range": 50.0,
+      "fire_rate": 1.1,
+      "damage": 1
+    },
+    {
+      "col": 0,
+      "row": 1,
+      "tower_type": "cannon",
+      "tower_level": 1,
+      "range": 54.0,
+      "fire_rate": 0.82,
+      "damage": 2
+    }
+  ],
+  "upgrade_milestones": [
+    {
+      "kill_points": 4,
+      "type": "spawn_tower"
+    },
+    {
+      "kill_points": 8,
+      "type": "spawn_tower"
+    },
+    {
+      "kill_points": 12,
+      "type": "tower_stat",
+      "damage_multiplier": 1.2
+    },
+    {
+      "kill_points": 16,
+      "type": "tower_stat",
+      "fire_rate_multiplier": 1.2
+    }
+  ],
+  "lives": 10
+}

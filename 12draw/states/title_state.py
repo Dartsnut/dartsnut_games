@@ -1,6 +1,8 @@
 """Title state implementation."""
 
 import math
+from pathlib import Path
+import pygame
 from states.base_state import BaseState
 from state_constants import REGISTER
 
@@ -12,6 +14,12 @@ class TitleState(BaseState):
         """Initialize title state."""
         super().__init__()
         self.data["breath_timer"] = 0.0
+        self._title_bg = None
+        bg_path = Path(__file__).resolve().parent.parent / "title_bg.png"
+        try:
+            self._title_bg = pygame.image.load(str(bg_path))
+        except Exception:
+            self._title_bg = None
 
     def update(self, button_events, dart_hits=None, active_darts=None, state_manager=None, dt=None):
         """Update title state logic."""
@@ -31,14 +39,11 @@ class TitleState(BaseState):
 
     def render(self, main_display, secondary_display, get_font):
         """Render title screen with breathing animation."""
-        # Clear main display with dark background
-        main_display.fill((20, 20, 40))
-
-        # Render "12 draw" title text centered
-        title_font = get_font(16)
-        title_text = title_font.render("12 draw", True, (255, 255, 255))
-        title_rect = title_text.get_rect(center=(64, 50))
-        main_display.blit(title_text, title_rect)
+        # Draw title background image, fallback to solid color if unavailable.
+        if self._title_bg is not None:
+            main_display.blit(self._title_bg, (0, 0))
+        else:
+            main_display.fill((20, 20, 40))
 
         # Render "press a to continue" with breathing animation
         # Calculate alpha using sine wave (range 1-255)
@@ -47,8 +52,16 @@ class TitleState(BaseState):
         alpha = max(1, min(255, alpha))  # Clamp to valid range
         
         prompt_font = get_font(6)
-        prompt_text = prompt_font.render("press a to continue", True, (255, 255, 255))
+        prompt_rect = prompt_font.render(
+            "press a to continue", True, (255, 220, 0)
+        ).get_rect(center=(64, 100))
+
+        # Shadow improves readability on busy backgrounds.
+        shadow_text = prompt_font.render("press a to continue", True, (0, 0, 0))
+        shadow_text.set_alpha(alpha)
+        main_display.blit(shadow_text, prompt_rect.move(1, 1))
+
+        prompt_text = prompt_font.render("press a to continue", True, (255, 220, 0))
         prompt_text.set_alpha(alpha)
-        prompt_rect = prompt_text.get_rect(center=(64, 90))
         main_display.blit(prompt_text, prompt_rect)
 

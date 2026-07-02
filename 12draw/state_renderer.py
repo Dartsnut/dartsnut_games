@@ -28,9 +28,9 @@ class StateRenderer:
         # Clear main display with dark background
         self.main_display.fill((20, 20, 40))
 
-        # Render "12 draw" title text centered
+        # Render game title text centered
         title_font = self.get_font(16)
-        title_text = title_font.render("12 draw", True, (255, 255, 255))
+        title_text = title_font.render("cowboy rivals", True, (255, 255, 255))
         title_rect = title_text.get_rect(center=(64, 50))
         self.main_display.blit(title_text, title_rect)
 

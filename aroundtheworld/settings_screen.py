@@ -32,7 +32,8 @@ class SettingsScreen:
         self.bgm_enabled = True
         self.sfx_enabled = True
         self.game_mode = "normal"  # normal, double, triple
-        self.selected_option = 0  # 0=player, 1=bgm, 2=sfx, 3=game_mode
+        self.ai_level = 0  # 0=off, 1..18=enabled
+        self.selected_option = 0  # 0=player, 1=bgm, 2=sfx, 3=game_mode, 4=ai
 
         # Load fonts (50% smaller)
         self.font = self._load_font(size=8)
@@ -61,8 +62,8 @@ class SettingsScreen:
                 if self.selected_option > 0:
                     self.selected_option -= 1
             elif event.key == pygame.K_DOWN or event.key == pygame.K_s:
-                # Navigate down in settings menu (now has 4 options: 0..3)
-                if self.selected_option < 3:
+                # Navigate down in settings menu (now has 5 options: 0..4)
+                if self.selected_option < 4:
                     self.selected_option += 1
             elif event.key == pygame.K_LEFT or event.key == pygame.K_a:
                 # Navigate left in settings menu (previous value)
@@ -79,6 +80,8 @@ class SettingsScreen:
                         self.game_mode = "normal"
                     elif self.game_mode == "triple":
                         self.game_mode = "double"
+                elif self.selected_option == 4:  # AI level
+                    self.ai_level = max(0, self.ai_level - 1)
             elif event.key == pygame.K_RIGHT or event.key == pygame.K_d:
                 # Navigate right in settings menu (next value)
                 if self.selected_option == 0:  # Player
@@ -94,6 +97,8 @@ class SettingsScreen:
                         self.game_mode = "triple"
                     elif self.game_mode == "triple":
                         self.game_mode = "normal"
+                elif self.selected_option == 4:  # AI level
+                    self.ai_level = min(18, self.ai_level + 1)
             elif event.key == pygame.K_b or event.key == pygame.K_ESCAPE:
                 # B button goes back to title screen
                 return "back_to_title"
@@ -160,16 +165,18 @@ class SettingsScreen:
 
     def _render_basic_settings(self, target):
         """Render settings with exact Cricket game navigation"""
-        # Settings options: Player count, BGM/SFX, Game Mode
+        # Settings options: Player count, BGM/SFX, Game Mode, AI
         player_status = str(self.num_players)
         bgm_status = "on" if self.bgm_enabled else "off"
         sfx_status = "on" if self.sfx_enabled else "off"
         mode_status = self.game_mode
+        ai_status = "off" if self.ai_level == 0 else str(self.ai_level)
         options = [
             ("player", ["1", "2", "3", "4"], player_status),
             ("bgm", ["on", "off"], bgm_status),
             ("sfx", ["on", "off"], sfx_status),
             ("mode", ["normal", "double", "triple"], mode_status),
+            ("ai", ["off"] + [str(i) for i in range(1, 19)], ai_status),
         ]
 
         # Draw each option with exact Cricket styling
@@ -291,3 +298,11 @@ class SettingsScreen:
     def set_game_mode(self, game_mode):
         """Set game mode setting"""
         self.game_mode = game_mode
+
+    def get_ai_level(self):
+        """Get AI level setting (0=off, 1..18=enabled)"""
+        return self.ai_level
+
+    def set_ai_level(self, level):
+        """Set AI level setting (0=off, 1..18=enabled)"""
+        self.ai_level = max(0, min(18, int(level)))

@@ -3,6 +3,7 @@ import pygame
 import random
 import os
 import sys
+from typing import Dict, List, Optional, Tuple
 
 from dartboard import Dartboard
 from game_modes import CricketMode
@@ -14,6 +15,27 @@ sys.path.append(".")
 from pydartsnut import Dartsnut
 
 engine = Dartsnut()
+
+AI_RATING_PROFILES: Dict[int, Dict[str, float]] = {
+    1: {"accuracy": 0.28, "neighbor_miss": 0.44, "ring_miss": 0.18, "full_miss": 0.10},
+    2: {"accuracy": 0.32, "neighbor_miss": 0.42, "ring_miss": 0.18, "full_miss": 0.08},
+    3: {"accuracy": 0.36, "neighbor_miss": 0.40, "ring_miss": 0.18, "full_miss": 0.06},
+    4: {"accuracy": 0.40, "neighbor_miss": 0.38, "ring_miss": 0.18, "full_miss": 0.04},
+    5: {"accuracy": 0.44, "neighbor_miss": 0.36, "ring_miss": 0.17, "full_miss": 0.03},
+    6: {"accuracy": 0.48, "neighbor_miss": 0.34, "ring_miss": 0.16, "full_miss": 0.02},
+    7: {"accuracy": 0.52, "neighbor_miss": 0.32, "ring_miss": 0.14, "full_miss": 0.02},
+    8: {"accuracy": 0.56, "neighbor_miss": 0.31, "ring_miss": 0.12, "full_miss": 0.01},
+    9: {"accuracy": 0.60, "neighbor_miss": 0.30, "ring_miss": 0.09, "full_miss": 0.01},
+    10: {"accuracy": 0.64, "neighbor_miss": 0.29, "ring_miss": 0.06, "full_miss": 0.01},
+    11: {"accuracy": 0.68, "neighbor_miss": 0.27, "ring_miss": 0.04, "full_miss": 0.01},
+    12: {"accuracy": 0.71, "neighbor_miss": 0.25, "ring_miss": 0.03, "full_miss": 0.01},
+    13: {"accuracy": 0.75, "neighbor_miss": 0.22, "ring_miss": 0.02, "full_miss": 0.01},
+    14: {"accuracy": 0.79, "neighbor_miss": 0.19, "ring_miss": 0.01, "full_miss": 0.01},
+    15: {"accuracy": 0.83, "neighbor_miss": 0.15, "ring_miss": 0.01, "full_miss": 0.01},
+    16: {"accuracy": 0.87, "neighbor_miss": 0.11, "ring_miss": 0.01, "full_miss": 0.01},
+    17: {"accuracy": 0.90, "neighbor_miss": 0.08, "ring_miss": 0.01, "full_miss": 0.01},
+    18: {"accuracy": 0.92, "neighbor_miss": 0.06, "ring_miss": 0.01, "full_miss": 0.01},
+}
 
 
 class DartGame:
@@ -68,6 +90,16 @@ class DartGame:
         self.bgm_enabled = True
         self.title_message = None
         self.title_message_timer = 0
+
+        # AI pacing
+        self.ai_throw_delay_frames = 84
+        self.ai_pre_throw_delay_frames = 90
+        self.ai_auto_continue_delay_frames = 90
+        self.ai_next_throw_frame = 0
+        self.ai_turn_started = False
+        self.ai_turn_ready_frame = 0
+        self.ai_auto_continue_frame = -1
+        self.frame_count = 0
 
         # Start in startup state (will show red screen)
         # Game will transition to playing when any button is pressed
@@ -206,6 +238,217 @@ class DartGame:
             np.transpose(pygame.surfarray.array3d(self.screen), (1, 0, 2))
         )
 
+    def _sector_index_to_score(self, sector_index: int) -> int:
+        if sector_index == 0:
+            return 50
+        if sector_index == 1:
+            return 25
+        if sector_index < 2:
+            return 0
+        main_sector = (sector_index - 2) // 4
+        part = (sector_index - 2) % 4
+        base = self.dartboard.SCORES[main_sector]
+        if part == 1:
+            return base * 3
+        if part == 3:
+            return base * 2
+        return base
+
+    def _score_to_sector_index(self, score: int) -> Optional[int]:
+        candidates: List[int] = []
+        for sector_index in range(len(self.dartboard.sectors)):
+            if self._sector_index_to_score(sector_index) == score:
+                candidates.append(sector_index)
+        if not candidates:
+            return None
+        return random.choice(candidates)
+
+    def _score_to_hit_xy(self, score: int) -> Optional[Tuple[int, int]]:
+        sector_index = self._score_to_sector_index(score)
+        if sector_index is None:
+            return None
+        sector_pixels = self.dartboard.sectors[sector_index]
+        if not sector_pixels:
+            return None
+        return random.choice(sector_pixels)
+
+    def _choose_ai_cricket_target_score(self, ai_level: int) -> int:
+        player = self.game_state.get_current_player_data()
+        opponent = self.game_state.get_opponent_data()
+        player_hits = getattr(player, "hits", {})
+        opponent_hits = getattr(opponent, "hits", {})
+
+        # Score on numbers AI closed but opponent has not.
+        for target in (20, 19, 18, 17, 16, 15, 25):
+            if player_hits.get(target, 0) >= 3 and opponent_hits.get(target, 0) < 3:
+                if target == 25:
+                    return 50 if ai_level >= 10 else 25
+                if ai_level >= 13:
+                    return target * 3
+                if ai_level >= 7:
+                    return random.choice([target * 3, target * 2, target])
+                return random.choice([target, target * 2])
+
+        # Close highest value targets first.
+        for target in (20, 19, 18, 17, 16, 15, 25):
+            marks_left = max(0, 3 - player_hits.get(target, 0))
+            if marks_left <= 0:
+                continue
+            if target == 25:
+                if marks_left >= 2 and ai_level >= 9:
+                    return 50
+                return 25
+            if ai_level >= 13:
+                if marks_left == 1:
+                    return target
+                if marks_left == 2:
+                    return random.choice([target * 2, target * 3])
+                return target * 3
+            if ai_level >= 7:
+                if marks_left == 1:
+                    return random.choice([target, target * 2])
+                if marks_left == 2:
+                    return random.choice([target * 2, target * 3, target])
+                return random.choice([target * 3, target * 2, target])
+            return target
+
+        fallback_target = random.choice([20, 19, 18])
+        if ai_level >= 10:
+            return fallback_target * 3
+        if ai_level >= 6:
+            return random.choice([fallback_target * 2, fallback_target * 3, fallback_target])
+        return fallback_target
+
+    def _neighbor_score_same_ring(self, score: int) -> int:
+        if score in (25, 50):
+            return 25 if score == 50 else random.choice([1, 5, 20])
+        if score <= 0:
+            return 0
+        multiplier = 1
+        if score % 3 == 0 and (score // 3) in self.dartboard.SCORES:
+            multiplier = 3
+            base = score // 3
+        elif score % 2 == 0 and (score // 2) in self.dartboard.SCORES:
+            multiplier = 2
+            base = score // 2
+        else:
+            base = score
+        if base not in self.dartboard.SCORES:
+            return 0
+        idx = self.dartboard.SCORES.index(base)
+        neighbor_idx = (idx + random.choice([-1, 1])) % len(self.dartboard.SCORES)
+        return self.dartboard.SCORES[neighbor_idx] * multiplier
+
+    def _ring_miss_same_sector(self, score: int) -> int:
+        if score == 50:
+            return 25
+        if score == 25:
+            return random.choice([0, 50, 1, 5, 20])
+        if score <= 0:
+            return 0
+        if score % 3 == 0 and (score // 3) in self.dartboard.SCORES:
+            return score // 3
+        if score % 2 == 0 and (score // 2) in self.dartboard.SCORES:
+            return score // 2
+        return random.choice([0, self._neighbor_score_same_ring(score)])
+
+    def _sample_ai_actual_score(self, intended_score: int, ai_level: int) -> int:
+        profile = AI_RATING_PROFILES.get(ai_level, AI_RATING_PROFILES[1])
+        roll = random.random()
+        if roll < profile["accuracy"]:
+            return intended_score
+        roll -= profile["accuracy"]
+        if roll < profile["neighbor_miss"]:
+            return self._neighbor_score_same_ring(intended_score)
+        roll -= profile["neighbor_miss"]
+        if roll < profile["ring_miss"]:
+            return self._ring_miss_same_sector(intended_score)
+        return 0
+
+    def _get_ai_hit_xy(self) -> Optional[Tuple[int, int]]:
+        ai_level = max(1, min(18, int(getattr(self.game_state, "ai_level", 1))))
+        intended = self._choose_ai_cricket_target_score(ai_level)
+        actual = self._sample_ai_actual_score(intended, ai_level)
+        if actual <= 0:
+            return (-1, -1)
+        hit_xy = self._score_to_hit_xy(actual)
+        if hit_xy is None:
+            return (-1, -1)
+        return hit_xy
+
+    def _reset_ai_pacing(self) -> None:
+        self.ai_next_throw_frame = self.frame_count + self._get_ai_throw_delay_frames()
+        self.ai_turn_started = False
+        self.ai_turn_ready_frame = 0
+        self.ai_auto_continue_frame = -1
+
+    def _get_ai_throw_delay_frames(self) -> int:
+        """Scale AI throw gap from 4.0s (level 1) to 3.0s (level 18)."""
+        ai_level = max(1, min(18, int(getattr(self.game_state, "ai_level", 1))))
+        min_delay_seconds = 3.0
+        max_delay_seconds = 4.0
+        if ai_level <= 1:
+            delay_seconds = max_delay_seconds
+        elif ai_level >= 18:
+            delay_seconds = min_delay_seconds
+        else:
+            t = (ai_level - 1) / 17.0
+            delay_seconds = max_delay_seconds - (max_delay_seconds - min_delay_seconds) * t
+        return int(round(delay_seconds * self.FPS))
+
+    def handle_ai_turn(self):
+        if not self.game_state.is_ai_turn():
+            self.ai_turn_started = False
+            self.ai_auto_continue_frame = -1
+            return
+        current_player_data = self.game_state.get_current_player_data()
+        if len(current_player_data.shots) >= 3:
+            return
+        if not self.ai_turn_started:
+            self.ai_turn_started = True
+            self.ai_turn_ready_frame = self.frame_count + self.ai_pre_throw_delay_frames
+            self.ai_next_throw_frame = self.ai_turn_ready_frame
+            return
+        if self.frame_count < self.ai_turn_ready_frame:
+            return
+        if self.frame_count < self.ai_next_throw_frame:
+            return
+        ai_hit = self._get_ai_hit_xy()
+        if ai_hit is None:
+            return
+        self._process_single_hit(ai_hit[0], ai_hit[1], dart_index=None)
+        self.ai_next_throw_frame = self.frame_count + self._get_ai_throw_delay_frames()
+
+    def _perform_player_continue_switch(self) -> None:
+        if getattr(self.game_state, "sfx_enabled", True):
+            self._play_sfx("button")
+        self.game_state.switch_player()
+        self._reset_ai_pacing()
+        self.dartboard.clear_highlight()
+        self._update_scoreboard()
+
+    def _handle_ai_auto_continue(self) -> bool:
+        if self.game_state.current_state != GameStateEnum.PLAYING:
+            self.ai_auto_continue_frame = -1
+            return False
+        if not self.game_state.is_ai_turn():
+            self.ai_auto_continue_frame = -1
+            return False
+        current_player_data = self.game_state.get_current_player_data()
+        if len(current_player_data.shots) < 3:
+            self.ai_auto_continue_frame = -1
+            return False
+        if self.ai_auto_continue_frame < 0:
+            self.ai_auto_continue_frame = (
+                self.frame_count + self.ai_auto_continue_delay_frames
+            )
+            return True
+        if self.frame_count < self.ai_auto_continue_frame:
+            return True
+        self._perform_player_continue_switch()
+        self.ai_auto_continue_frame = -1
+        return True
+
     def handle_dart_hits(self):
         """Process dart hits and update game state"""
         # Completely ignore dart hits in startup state
@@ -216,151 +459,97 @@ class DartGame:
             return
         # hits is now a list of tuples (dart_index, x, y)
         for dart_index, x, y in hits:
-            print(f"[DEBUG] Processing dart hit at ({x}, {y})")
-
-            if not (0 <= x < 128 and 0 <= y < 128):
-                print(f"[DEBUG] Dart hit out of bounds: ({x}, {y})")
-                # Shake the board for out-of-bounds hits
-                self.dartboard.trigger_shake()
-                # Count as a thrown dart worth zero
-                current_player_data = self.game_state.get_current_player_data()
-                current_player_data.shots.append(0)
-                if getattr(self.game_state, "sfx_enabled", True):
-                    self._play_sfx("miss")
-                # Update scoreboard immediately
-                self._update_scoreboard()
+            keep_processing = self._process_single_hit(x, y, dart_index=dart_index)
+            if not keep_processing:
                 return
 
-            score = self.dartboard.get_score(x, y, self.game_state.game_mode)
-            print(f"[DEBUG] Dart hit score: {score}")
+    def _process_single_hit(self, x: int, y: int, dart_index=None) -> bool:
+        """Process one board hit. Returns False to stop handling this frame."""
+        print(f"[DEBUG] Processing dart hit at ({x}, {y})")
 
-            if score <= 0:
-                print(f"[DEBUG] Invalid score {score} - outside the board — shaking")
-                # Shake the board for hits outside the playable rings
-                self.dartboard.trigger_shake()
-                # Count as a thrown dart worth zero
-                current_player_data = self.game_state.get_current_player_data()
-                current_player_data.shots.append(0)
-                if getattr(self.game_state, "sfx_enabled", True):
-                    self._play_sfx("miss")
-                # Update scoreboard immediately
-                self._update_scoreboard()
-                return
+        if not (0 <= x < 128 and 0 <= y < 128):
+            print(f"[DEBUG] Dart hit out of bounds: ({x}, {y})")
+            self.dartboard.trigger_shake()
+            current_player_data = self.game_state.get_current_player_data()
+            current_player_data.shots.append(0)
+            if getattr(self.game_state, "sfx_enabled", True):
+                self._play_sfx("miss")
+            self._update_scoreboard()
+            return False
 
-            # Determine sector index up-front for validation and effects
-            sector_index = self.dartboard.get_sector_index(x, y)
+        score = self.dartboard.get_score(x, y, self.game_state.game_mode)
+        print(f"[DEBUG] Dart hit score: {score}")
 
-            # In Cricket mode, only base numbers 20–15 and bull (25 or 50) are valid.
-            # Validate using the actual sector base number to avoid misreading e.g. triple 5 as 15.
-            if True:
-                valid = False
-                # Bulls: sector 0 (double bull, 50) and 1 (single bull, 25)
-                if sector_index in (0, 1):
-                    valid = True
-                elif sector_index >= 2:
-                    main_sector = (sector_index - 2) // 4
-                    part = (sector_index - 2) % 4
-                    try:
-                        base_number = self.dartboard.SCORES[main_sector]
-                    except Exception:
-                        base_number = None
-                    # part: 0 inner single, 1 triple, 2 outer single, 3 double
-                    if base_number in (20, 19, 18, 17, 16, 15):
-                        valid = True
+        if score <= 0:
+            print(f"[DEBUG] Invalid score {score} - outside the board — shaking")
+            self.dartboard.trigger_shake()
+            current_player_data = self.game_state.get_current_player_data()
+            current_player_data.shots.append(0)
+            if getattr(self.game_state, "sfx_enabled", True):
+                self._play_sfx("miss")
+            self._update_scoreboard()
+            return False
 
-                if not valid:
-                    print(
-                        f"[DEBUG] Cricket: sector invalid for Cricket (base not in 20–15 and not bull) → counting as 0"
-                    )
-                    # Trigger miss animation (shake) just like an out-of-bounds/miss
-                    self.dartboard.trigger_shake()
-                    current_player_data = self.game_state.get_current_player_data()
-                    current_player_data.shots.append(0)
-                    if getattr(self.game_state, "sfx_enabled", True):
-                        self._play_sfx("miss")
-                    # Update scoreboard immediately and bail from processing this hit
-                    self._update_scoreboard()
-                    return
+        sector_index = self.dartboard.get_sector_index(x, y)
 
-            # Highlight the sector that was hit (skip if treated as miss above)
-            if sector_index >= 0:
-                print(f"[DEBUG] Highlighting sector {sector_index}")
-                self.dartboard.highlight_sector(sector_index)
+        valid = False
+        if sector_index in (0, 1):
+            valid = True
+        elif sector_index >= 2:
+            main_sector = (sector_index - 2) // 4
+            try:
+                base_number = self.dartboard.SCORES[main_sector]
+            except Exception:
+                base_number = None
+            if base_number in (20, 19, 18, 17, 16, 15):
+                valid = True
 
-            # Trigger retro effect when dart hits, centered on hit location
-            self.dartboard.trigger_retro_effect(x, y)
+        if not valid:
+            print(
+                "[DEBUG] Cricket: sector invalid for Cricket (base not in 20–15 and not bull) → counting as 0"
+            )
+            self.dartboard.trigger_shake()
+            current_player_data = self.game_state.get_current_player_data()
+            current_player_data.shots.append(0)
+            if getattr(self.game_state, "sfx_enabled", True):
+                self._play_sfx("miss")
+            self._update_scoreboard()
+            return False
 
-            # Enforce Double-In per player: if enabled and this player has not yet
-            # hit an opening double, their first scoring dart must be a double
-            # (double ring or double bull). If not, end their turn immediately
-            # without applying score, and prompt to switch. Once a player hits
-            # a valid opening double, normal play continues for that player.
-            # Standard/x01 rules removed for Cricket-only mode
+        if sector_index >= 0:
+            print(f"[DEBUG] Highlighting sector {sector_index}")
+            self.dartboard.highlight_sector(sector_index)
 
-            # Enforce Double-Out and proper bust behavior for 01 games
-            # Standard/x01 double-out and bust logic removed for Cricket-only mode
+        self.dartboard.trigger_retro_effect(x, y)
 
-            # Process shot through state manager
-            if self.game_state.process_shot(score, x, y):
-                print(f"[DEBUG] Shot processed successfully - updating scoreboard")
-                # For Cricket, ensure effects only for valid sectors; play hit SFX now
-                if isinstance(self.game_state.game_mode, CricketMode):
-                    is_valid_cricket = False
-                    if score in (25, 50):
-                        is_valid_cricket = True
-                    else:
-                        for t in (20, 19, 18, 17, 16, 15):
-                            if score in (t, t * 2, t * 3):
-                                is_valid_cricket = True
-                                break
-
-                    if not is_valid_cricket:
-                        # Should not happen because we filtered earlier, but guard anyway: no effects
-                        self._update_scoreboard()
-                        return
-
-                    # Valid Cricket hit: play SFX and show effects
-                    if getattr(self.game_state, "sfx_enabled", True):
-                        self._play_sfx("hit")
-                    self._update_scoreboard()
-                    current_player = self.game_state.current_player
-                    current_color = (
-                        (255, 0, 0) if current_player == 0 else (0, 128, 255)
-                    )
-                    self.dartboard.trigger_rotary_once(current_color)
-
-                    # Check if this hit actually scored points AFTER processing
-                    should_show_animation = False
-                    current_player_data = self.game_state.get_current_player_data()
-                    opponent_data = self.game_state.players[1 - current_player]
-
-                    # Determine base number for this hit
-                    base_number = None
-                    if score == 25:  # Outer bull
-                        base_number = 25
-                    elif score == 50:  # Inner bull
-                        base_number = 25
-                    elif score in (20, 19, 18, 17, 16, 15):
-                        base_number = score
-                    elif score in [t * 2 for t in (20, 19, 18, 17, 16, 15)]:  # Doubles
-                        base_number = score // 2
-                    elif score in [t * 3 for t in (20, 19, 18, 17, 16, 15)]:  # Triples
-                        base_number = score // 3
-
-                    if base_number is not None:
-                        # Check if player has MORE than 3 hits (scoring) and opponent hasn't closed it
-                        player_hits = current_player_data.hits.get(base_number, 0)
-                        opponent_hits = opponent_data.hits.get(base_number, 0)
-                        should_show_animation = player_hits > 3 and opponent_hits < 3
-
-                    # Floating score animations removed - only show total score
-                    if score >= 60:
-                        if getattr(self.game_state, "sfx_enabled", True):
-                            self._play_sfx("highscore")
-                        self._trigger_big_hit_animation(x, y)
-
+        if self.game_state.process_shot(score, x, y):
+            print("[DEBUG] Shot processed successfully - updating scoreboard")
+            is_valid_cricket = False
+            if score in (25, 50):
+                is_valid_cricket = True
             else:
-                print(f"[DEBUG] Shot processing failed")
+                for t in (20, 19, 18, 17, 16, 15):
+                    if score in (t, t * 2, t * 3):
+                        is_valid_cricket = True
+                        break
+            if not is_valid_cricket:
+                self._update_scoreboard()
+                return False
+
+            if getattr(self.game_state, "sfx_enabled", True):
+                self._play_sfx("hit")
+            self._update_scoreboard()
+            current_player = self.game_state.current_player
+            current_color = (255, 0, 0) if current_player == 0 else (0, 128, 255)
+            self.dartboard.trigger_rotary_once(current_color)
+
+            if score >= 60:
+                if getattr(self.game_state, "sfx_enabled", True):
+                    self._play_sfx("highscore")
+                self._trigger_big_hit_animation(x, y)
+        else:
+            print("[DEBUG] Shot processing failed")
+        return True
 
     def _create_floating_score_text(
         self, score: int, hit_x: int, hit_y: int, shot_index: int
@@ -613,6 +802,7 @@ class DartGame:
                 if getattr(self.game_state, "bgm_enabled", True):
                     self._start_bgm()
                 self.game_state.start_game()
+                self._reset_ai_pacing()
                 # Restore dartboard rendering after startup overlay
                 self.dartboard.clear_highlight()
                 self._update_scoreboard()
@@ -665,24 +855,23 @@ class DartGame:
                 self._set_bgm_enabled(getattr(self.game_state, "bgm_enabled", True))
                 return
 
+        if self._handle_ai_auto_continue():
+            return
+
         if buttons["btn_a"]:  # A button - switch player
             # Only allow player switching if current player has finished their turn (3 darts)
             current_player_data = self.game_state.get_current_player_data()
             print(
                 f"[DEBUG] A button pressed - switching player ({len(current_player_data.shots)} darts thrown)"
             )
-            if getattr(self.game_state, "sfx_enabled", True):
-                self._play_sfx("button")
-            self.game_state.switch_player()
-            # Clear any highlighted sector when switching players
-            self.dartboard.clear_highlight()
-            self._update_scoreboard()
+            self._perform_player_continue_switch()
 
         if buttons["btn_b"]:  # B button - reset game
             print(f"[DEBUG] B button pressed - resetting game")
             if getattr(self.game_state, "sfx_enabled", True):
                 self._play_sfx("button")
             self.reset_game()
+            self._reset_ai_pacing()
             # Restart background music when resetting
             if getattr(self.game_state, "bgm_enabled", True):
                 self._start_bgm()
@@ -709,12 +898,12 @@ class DartGame:
         self.update_frame_buffer()
 
         running = True
-        frame_count = 0
         while running:
-            frame_count += 1
+            self.frame_count += 1
 
             running = self.handle_events()
             self.handle_dart_hits()
+            self.handle_ai_turn()
             self.handle_buttons()
 
             self.clock.tick(self.FPS)

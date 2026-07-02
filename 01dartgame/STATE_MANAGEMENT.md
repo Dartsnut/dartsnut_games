@@ -97,7 +97,7 @@ def _render_new_state(self, game_info: Dict[str, Any]) -> None:
 ### Button Behavior by State
 - **STARTUP State**:
   - A button: Starts the game
-  - B button: Switches game mode (501 ↔ Cricket)
+  - B button: Opens settings
   - C button: No effect (ignored)
 - **PLAYING State**:
   - A button: Switches player
@@ -125,7 +125,7 @@ def _render_new_state(self, game_info: Dict[str, Any]) -> None:
 
 The refactoring maintains backward compatibility while improving the architecture:
 
-- All existing game modes (501, Cricket) work unchanged
+- x01 game mode flow works unchanged
 - Input handling remains the same
 - Visual effects (retro effects, highlighting) are preserved
 - Scoreboard functionality is maintained

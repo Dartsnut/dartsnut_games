@@ -1,0 +1,132 @@
+{
+  "window": {
+    "width": 128,
+    "height": 160
+  },
+  "path": [
+    [
+      3,
+      4
+    ],
+    [
+      0,
+      4
+    ],
+    [
+      0,
+      6
+    ],
+    [
+      3,
+      6
+    ],
+    [
+      3,
+      7
+    ],
+    [
+      0,
+      7
+    ]
+  ],
+  "enemy_types": {
+    "basic": {
+      "speed": 32.0,
+      "max_hp": 8
+    },
+    "swift": {
+      "speed": 46.0,
+      "max_hp": 6
+    },
+    "brute": {
+      "speed": 20.0,
+      "max_hp": 22
+    }
+  },
+  "waves": [
+    {
+      "enemy_type": "basic",
+      "count": 18,
+      "spawn_interval": 0.66
+    },
+    {
+      "enemy_type": "swift",
+      "count": 23,
+      "spawn_interval": 0.62
+    },
+    {
+      "enemy_type": "brute",
+      "count": 28,
+      "spawn_interval": 0.59
+    }
+  ],
+  "tower_spawns": [
+    {
+      "col": 0,
+      "row": 3,
+      "tower_type": "archer",
+      "tower_level": 1,
+      "range": 51.2,
+      "fire_rate": 1.096,
+      "damage": 1
+    },
+    {
+      "col": 3,
+      "row": 5,
+      "tower_type": "frost",
+      "tower_level": 1,
+      "range": 48.8,
+      "fire_rate": 1.13,
+      "damage": 1
+    },
+    {
+      "col": 1,
+      "row": 5,
+      "tower_type": "cannon",
+      "tower_level": 1,
+      "range": 52.4,
+      "fire_rate": 0.816,
+      "damage": 2
+    },
+    {
+      "col": 2,
+      "row": 2,
+      "tower_type": "lightning",
+      "tower_level": 1,
+      "range": 54.0,
+      "fire_rate": 1.23,
+      "damage": 1
+    }
+  ],
+  "upgrade_milestones": [
+    {
+      "kill_points": 10,
+      "type": "spawn_tower"
+    },
+    {
+      "kill_points": 20,
+      "type": "spawn_tower"
+    },
+    {
+      "kill_points": 33,
+      "type": "spawn_tower"
+    },
+    {
+      "kill_points": 42,
+      "type": "tower_stat",
+      "damage_multiplier": 1.23
+    },
+    {
+      "kill_points": 51,
+      "type": "tower_stat",
+      "fire_rate_multiplier": 1.184
+    },
+    {
+      "kill_points": 60,
+      "type": "aoe",
+      "radius_multiplier": 1.2,
+      "damage_multiplier": 1.12
+    }
+  ],
+  "lives": 9
+}

@@ -3,7 +3,7 @@
   "type": "game",
   "name": "Cricket Game",
   "author": "Dartsnut Team",
-  "version": "1.0.2",
+  "version": "1.0.4",
   "description": "The traditional game of Cricket, featuring a strategic \"closing\" and \"scoring\" battle focused on numbers 15-20 and the bullseye.",
   "size": [
     128,

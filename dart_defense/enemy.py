@@ -25,6 +25,8 @@ class Enemy:
     dead: bool = False
     counted_kill: bool = False
     destroy_anim_start_time: float = -1.0  # Time when destroy animation started (-1 means not started)
+    slow_multiplier: float = 1.0
+    slow_timer: float = 0.0
     _segment_distances: List[float] = field(default_factory=list)  # Cached segment distances
 
     def __post_init__(self) -> None:
@@ -66,9 +68,13 @@ class Enemy:
     def update(self, dt: float) -> None:
         if self.dead or self.reached_end:
             return
+        if self.slow_timer > 0.0:
+            self.slow_timer = max(0.0, self.slow_timer - dt)
+            if self.slow_timer == 0.0:
+                self.slow_multiplier = 1.0
         # Advance by distance (pixels per second)
         # speed is in pixels per second
-        self.distance += self.enemy_type.speed * dt
+        self.distance += self.enemy_type.speed * self.slow_multiplier * dt
         
         # Check if we've reached the end
         total_path_length = sum(self._segment_distances)
@@ -95,6 +101,11 @@ class Enemy:
                 self.destroy_anim_start_time = current_time
             return True
         return False
+
+    def apply_slow(self, multiplier: float, duration: float) -> None:
+        """Apply a temporary movement slow. Stronger/longer effects win."""
+        self.slow_multiplier = min(self.slow_multiplier, max(0.1, float(multiplier)))
+        self.slow_timer = max(self.slow_timer, float(duration))
 
 
 

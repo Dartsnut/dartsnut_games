@@ -3,7 +3,7 @@
   "type": "game",
   "name": "01 Dart Game",
   "author": "Dartsnut Team",
-  "version": "1.0.3",
+  "version": "1.0.6",
   "description": "A classic dart series (e.g., 301/501/701) where players compete to count down from a starting score to exactly 0.",
   "size": [
     128,

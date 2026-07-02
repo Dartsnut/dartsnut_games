@@ -75,6 +75,126 @@ GAME_MODE_NORMAL = "normal"
 GAME_MODE_DOUBLE = "double"
 GAME_MODE_TRIPLE = "triple"
 
+AI_RATING_PROFILES = {
+    1: {"exact": 0.08, "neighbor": 0.16, "ring": 0.18},
+    2: {"exact": 0.1, "neighbor": 0.18, "ring": 0.2},
+    3: {"exact": 0.12, "neighbor": 0.2, "ring": 0.2},
+    4: {"exact": 0.15, "neighbor": 0.22, "ring": 0.2},
+    5: {"exact": 0.18, "neighbor": 0.24, "ring": 0.2},
+    6: {"exact": 0.2, "neighbor": 0.26, "ring": 0.2},
+    7: {"exact": 0.24, "neighbor": 0.27, "ring": 0.2},
+    8: {"exact": 0.28, "neighbor": 0.28, "ring": 0.2},
+    9: {"exact": 0.32, "neighbor": 0.28, "ring": 0.2},
+    10: {"exact": 0.38, "neighbor": 0.28, "ring": 0.18},
+    11: {"exact": 0.44, "neighbor": 0.26, "ring": 0.16},
+    12: {"exact": 0.5, "neighbor": 0.24, "ring": 0.14},
+    13: {"exact": 0.56, "neighbor": 0.22, "ring": 0.12},
+    14: {"exact": 0.62, "neighbor": 0.2, "ring": 0.1},
+    15: {"exact": 0.68, "neighbor": 0.18, "ring": 0.08},
+    16: {"exact": 0.74, "neighbor": 0.16, "ring": 0.06},
+    17: {"exact": 0.8, "neighbor": 0.13, "ring": 0.05},
+    18: {"exact": 0.86, "neighbor": 0.1, "ring": 0.03},
+}
+AI_PRE_THROW_DELAY_FRAMES = 90
+AI_THROW_DELAY_MIN_FRAMES = 180  # 3.0s at 60 FPS
+AI_THROW_DELAY_MAX_FRAMES = 240  # 4.0s at 60 FPS
+AI_AUTO_CONTINUE_DELAY_FRAMES = 60
+
+
+def _sector_index_to_score(dartboard, sector_index):
+    if sector_index < 0:
+        return 0
+    if sector_index == 0:
+        return 50
+    if sector_index == 1:
+        return 25
+    main_sector = (sector_index - 2) // 4
+    ring = (sector_index - 2) % 4
+    if main_sector < 0 or main_sector >= len(dartboard.SCORES):
+        return 0
+    base = dartboard.SCORES[main_sector]
+    multipliers = [1, 3, 1, 2]
+    return base * multipliers[ring]
+
+
+def choose_ai_target(player_target, game_mode, ai_level):
+    """Return intended score for AI throw."""
+    level = max(1, min(18, int(ai_level)))
+    if player_target == 0:
+        if level >= 12 and np.random.random() < 0.72:
+            return 50
+        return 25
+
+    if game_mode == GAME_MODE_DOUBLE:
+        return player_target * 2
+    if game_mode == GAME_MODE_TRIPLE:
+        return player_target * 3
+
+    # In normal mode AI usually picks singles for safer progression.
+    if level >= 14 and np.random.random() < 0.18:
+        return player_target * 3
+    if level >= 8 and np.random.random() < 0.25:
+        return player_target * 2
+    return player_target
+
+
+def sample_ai_actual_from_intent(dartboard, intended_score, ai_level):
+    profile = AI_RATING_PROFILES[max(1, min(18, int(ai_level)))]
+    roll = np.random.random()
+    exact_p = profile["exact"]
+    neighbor_p = profile["neighbor"]
+    ring_p = profile["ring"]
+
+    if roll < exact_p:
+        return max(0, int(intended_score))
+
+    all_indices = list(range(2 + len(dartboard.SCORES) * 4))
+    intended_candidates = [i for i in all_indices if _sector_index_to_score(dartboard, i) == intended_score]
+    intended_sector = intended_candidates[0] if intended_candidates else None
+
+    if intended_sector is None:
+        return 0
+
+    if roll < exact_p + neighbor_p and intended_sector >= 2:
+        base_group = (intended_sector - 2) // 4
+        ring = (intended_sector - 2) % 4
+        adjacent_groups = [((base_group - 1) % 20), ((base_group + 1) % 20)]
+        picked_group = int(np.random.choice(adjacent_groups))
+        neighbor_sector = 2 + picked_group * 4 + ring
+        return _sector_index_to_score(dartboard, neighbor_sector)
+
+    if roll < exact_p + neighbor_p + ring_p and intended_sector >= 2:
+        base_group = (intended_sector - 2) // 4
+        ring = (intended_sector - 2) % 4
+        ring_choices = [r for r in [0, 1, 2, 3] if r != ring]
+        picked_ring = int(np.random.choice(ring_choices))
+        ring_sector = 2 + base_group * 4 + picked_ring
+        return _sector_index_to_score(dartboard, ring_sector)
+
+    return _sector_index_to_score(dartboard, int(np.random.choice(all_indices)))
+
+
+def score_to_xy(dartboard, score):
+    candidates = []
+    for x in range(BOARD_SIZE):
+        for y in range(BOARD_SIZE):
+            if dartboard.get_score(x, y) == score:
+                candidates.append((x, y))
+    if not candidates:
+        return BOARD_SIZE // 2, BOARD_SIZE // 2
+    return candidates[int(np.random.randint(0, len(candidates)))]
+
+
+def get_ai_throw_delay_frames(ai_level):
+    """Map AI level (1-18) to throw delay in [4.0s .. 3.0s]."""
+    level = max(1, min(18, int(ai_level)))
+    # Lower levels throw slower (closer to 4s), higher levels faster (closer to 3s).
+    normalized = (level - 1) / 17.0
+    delay = AI_THROW_DELAY_MAX_FRAMES - (
+        AI_THROW_DELAY_MAX_FRAMES - AI_THROW_DELAY_MIN_FRAMES
+    ) * normalized
+    return int(round(delay))
+
 
 def _validate_hit(dartboard, dart_x, dart_y, target_number, game_mode=GAME_MODE_NORMAL):
     """Validate if a dart hit is on the correct target for Around the World
@@ -374,9 +494,112 @@ def main():
     # Track previous BGM setting to detect changes
     previous_bgm_enabled = settings_screen.get_bgm_enabled()
 
+    # AI runtime state (Player 2 by default)
+    ai_player_index = 1
+    ai_turn_started = False
+    ai_turn_ready_frame = 0
+    ai_next_throw_frame = 0
+    ai_auto_continue_frame = -1
+    ai_frame_count = 0
+    ai_pre_throw_delay_frames = AI_PRE_THROW_DELAY_FRAMES
+    ai_throw_delay_frames = AI_THROW_DELAY_MAX_FRAMES
+    ai_auto_continue_delay_frames = AI_AUTO_CONTINUE_DELAY_FRAMES
+
+    def _reset_ai_pacing():
+        nonlocal ai_turn_started, ai_turn_ready_frame, ai_next_throw_frame, ai_auto_continue_frame
+        ai_turn_started = False
+        ai_turn_ready_frame = 0
+        ai_next_throw_frame = 0
+        ai_auto_continue_frame = -1
+
+    def _perform_player_continue_switch():
+        nonlocal waiting_for_next_turn, turn_completed, darts_thrown, current_player, paused_time, pause_start_time
+        if num_players == 1 and pause_start_time > 0:
+            pause_duration = pygame.time.get_ticks() - pause_start_time
+            paused_time += pause_duration
+            pause_start_time = 0
+        waiting_for_next_turn = False
+        turn_completed = False
+        darts_thrown = 0
+        current_player = (current_player + 1) % num_players
+        _reset_ai_pacing()
+
+    def _is_ai_turn():
+        return (
+            game_state == GAME_STATE_PLAYING
+            and settings_screen.get_ai_level() > 0
+            and num_players >= 2
+            and current_player == ai_player_index
+            and not game_completed
+        )
+
+    def process_single_dart_hit(dart_x, dart_y, source="human"):
+        nonlocal darts_thrown, game_completed, winner, waiting_for_next_turn, turn_completed, ai_auto_continue_frame
+        current_target_number = player_targets[current_player]
+        darts_thrown += 1
+        print(f"Dart {darts_thrown}/3 thrown by Player {current_player + 1} ({source})")
+
+        is_valid, score, hit_type = _validate_hit(
+            dartboard, dart_x, dart_y, current_target_number, game_mode
+        )
+
+        print(
+            f"Dart hit at ({dart_x}, {dart_y}) - Score: {score}, Target: {current_target_number}, Valid: {is_valid}"
+        )
+
+        if is_valid:
+            sector_index = dartboard.get_sector_index(dart_x, dart_y)
+            if sector_index >= 0:
+                if sector_index in (0, 1):
+                    last_valid_sector[current_player] = "BULL"
+                else:
+                    main_sector = (sector_index - 2) // 4
+                    if 0 <= main_sector < len(dartboard.SCORES):
+                        last_valid_sector[current_player] = str(dartboard.SCORES[main_sector])
+
+            if current_target_number == 0:
+                game_completed = True
+                winner = current_player
+                play_sound(sounds, "victory", 0.8, settings_screen)
+                print(f"Player {current_player + 1} wins!")
+            else:
+                player_targets[current_player] += 1
+                player_scores[current_player] += 1
+                if player_targets[current_player] > 20:
+                    player_targets[current_player] = 0
+                    play_sound(sounds, "hit", 0.5, settings_screen)
+                    play_sound(sounds, "hightscore", 0.6, settings_screen)
+                    print(
+                        f"Player {current_player + 1} hit sector 20! Now need bullseye to win."
+                    )
+                else:
+                    play_sound(sounds, "hit", 0.5, settings_screen)
+                    if player_targets[current_player] in [10, 15]:
+                        play_sound(sounds, "hightscore", 0.6, settings_screen)
+
+            dartboard.trigger_retro_effect(dart_x, dart_y)
+            dartboard.trigger_rotary_once((0, 255, 0))
+        else:
+            if hit_type == "miss":
+                dartboard.trigger_shake()
+                play_sound(sounds, "miss", 0.4, settings_screen)
+            else:
+                dartboard.trigger_x_animation(dart_x, dart_y)
+                dartboard.trigger_retro_effect(dart_x, dart_y)
+                dartboard.trigger_rotary_once((255, 0, 0))
+                play_sound(sounds, "miss", 0.4, settings_screen)
+
+        if darts_thrown >= max_darts_per_turn:
+            turn_completed = True
+            waiting_for_next_turn = True
+            if _is_ai_turn():
+                ai_auto_continue_frame = ai_frame_count + ai_auto_continue_delay_frames
+            print(f"Player {current_player + 1} turn complete. Press A to switch to next player.")
+
     # Main game loop
     running = True
     while running:
+        ai_frame_count += 1
         # Update current time
         if game_state == GAME_STATE_PLAYING:
             # Freeze timer when game is completed
@@ -421,27 +644,11 @@ def main():
                 print("Game completed. Returning to title screen.")
             elif waiting_for_next_turn:
                 # Player pressed A to end turn and switch to next player
-                # Calculate pause duration before resuming timer in single player mode
-                if num_players == 1 and pause_start_time > 0:
-                    pause_duration = pygame.time.get_ticks() - pause_start_time
-                    paused_time += pause_duration
-                    pause_start_time = 0
-                waiting_for_next_turn = False
-                turn_completed = False
-                darts_thrown = 0
-                current_player = (current_player + 1) % num_players
+                _perform_player_continue_switch()
                 print(f"Turn ended. Switching to Player {current_player + 1}")
             elif game_state == GAME_STATE_PLAYING and not game_completed:
                 # A button pressed during gameplay - switch to next player at any time
-                # Calculate pause duration before resuming timer in single player mode
-                if num_players == 1 and pause_start_time > 0:
-                    pause_duration = pygame.time.get_ticks() - pause_start_time
-                    paused_time += pause_duration
-                    pause_start_time = 0
-                waiting_for_next_turn = False
-                turn_completed = False
-                darts_thrown = 0
-                current_player = (current_player + 1) % num_players
+                _perform_player_continue_switch()
                 print(f"Player switched. Now Player {current_player + 1}'s turn")
             elif game_state == GAME_STATE_TITLE:
                 result = title_screen.handle_input(
@@ -461,6 +668,7 @@ def main():
                     darts_thrown = 0
                     turn_completed = False
                     waiting_for_next_turn = False
+                    _reset_ai_pacing()
                     # Initialize time tracking
                     game_start_time = pygame.time.get_ticks()
                     paused_time = 0  # Reset paused time for new game
@@ -556,108 +764,43 @@ def main():
                 # BGM was turned off - stop playing
                 pygame.mixer.stop()
             previous_bgm_enabled = current_bgm_enabled
-        # Handle dart hits from Dartsnut engine
+        # Handle dart hits from Dartsnut engine / AI virtual hits
         if (
             game_state == GAME_STATE_PLAYING
             and not game_completed
             and not waiting_for_next_turn
         ):
-            # Get new dart hits (event-based: only when dart transitions from [-1, -1] to [x, y])
-            dart_hits = engine.get_dart_hits()
-
-            # Process each new dart hit
-            for dart_index, dart_x, dart_y in dart_hits:
-                current_target_number = player_targets[current_player]
-
-                # Count this dart
-                darts_thrown += 1
-                print(f"Dart {darts_thrown}/3 thrown by Player {current_player + 1}")
-
-                # Validate the hit
-                is_valid, score, hit_type = _validate_hit(
-                    dartboard, dart_x, dart_y, current_target_number, game_mode
-                )
-
-                print(
-                    f"Dart hit at ({dart_x}, {dart_y}) - Score: {score}, Target: {current_target_number}, Valid: {is_valid}"
-                )
-
-                # Only update last valid sector number on valid hits
-                if is_valid:
-                    sector_index = dartboard.get_sector_index(dart_x, dart_y)
-                    if sector_index >= 0:
-                        if sector_index == 0:
-                            last_valid_sector[current_player] = "BULL"
-                        elif sector_index == 1:
-                            last_valid_sector[current_player] = "BULL"
-                        else:
-                            main_sector = (sector_index - 2) // 4
-                            if 0 <= main_sector < len(dartboard.SCORES):
-                                last_valid_sector[current_player] = str(
-                                    dartboard.SCORES[main_sector]
-                                )
-
-                    # Check if this is a bullseye hit (target = 0)
-                    if current_target_number == 0:
-                        # Player hit bullseye after sector 20 - they win!
-                        game_completed = True
-                        winner = current_player
-                        # Play victory sound
-                        play_sound(sounds, "victory", 0.8, settings_screen)
-                        print(f"Player {current_player + 1} wins!")
-                    else:
-                        # Player hit a valid sector - move to next target
-                        player_targets[current_player] += 1
-                        player_scores[current_player] += 1
-
-                        # Check if player just hit sector 20
-                        if player_targets[current_player] > 20:
-                            # Player hit sector 20 - now they need to hit bullseye
-                            player_targets[current_player] = 0  # Set target to bullseye
-                            # Play hit sound and high score sound for milestone
-                            play_sound(sounds, "hit", 0.5, settings_screen)
-                            play_sound(sounds, "hightscore", 0.6, settings_screen)
-                            print(
-                                f"Player {current_player + 1} hit sector 20! Now need bullseye to win."
-                            )
-                        else:
-                            # Player hit correct target, but turn continues until 3 darts
-                            # Play hit sound
-                            play_sound(sounds, "hit", 0.5, settings_screen)
-
-                            # Play high score sound for milestones
-                            if player_targets[current_player] in [10, 15]:
-                                play_sound(sounds, "hightscore", 0.6, settings_screen)
-                            pass
-
-                    # Trigger success animations
-                    dartboard.trigger_retro_effect(dart_x, dart_y)
-                    dartboard.trigger_rotary_once((0, 255, 0))  # Green for success
-
-                else:
-                    # Wrong target or miss - trigger different effects
-                    if hit_type == "miss":
-                        # Out of bounds - trigger shake
-                        dartboard.trigger_shake()
-                        # Play miss sound
-                        play_sound(sounds, "miss", 0.4, settings_screen)
-                    else:
-                        # Wrong target - trigger X animation and red effect
-                        dartboard.trigger_x_animation(dart_x, dart_y)
-                        dartboard.trigger_retro_effect(dart_x, dart_y)
-                        dartboard.trigger_rotary_once(
-                            (255, 0, 0)
-                        )  # Red for wrong target
-                        # Play miss sound for wrong target
-                        play_sound(sounds, "miss", 0.4, settings_screen)
-
-                # Check if turn is complete (3 darts thrown)
-                if darts_thrown >= max_darts_per_turn:
-                    turn_completed = True
-                    waiting_for_next_turn = True
-                    print(
-                        f"Player {current_player + 1} turn complete. Press A to switch to next player."
+            if _is_ai_turn():
+                if not ai_turn_started:
+                    ai_turn_started = True
+                    ai_turn_ready_frame = ai_frame_count + ai_pre_throw_delay_frames
+                    ai_next_throw_frame = ai_turn_ready_frame
+                elif darts_thrown < max_darts_per_turn and ai_frame_count >= ai_next_throw_frame:
+                    ai_level = settings_screen.get_ai_level()
+                    ai_throw_delay_frames = get_ai_throw_delay_frames(ai_level)
+                    intended_score = choose_ai_target(
+                        player_targets[current_player], game_mode, ai_level
                     )
+                    actual_score = sample_ai_actual_from_intent(
+                        dartboard, intended_score, ai_level
+                    )
+                    hit_x, hit_y = score_to_xy(dartboard, actual_score)
+                    process_single_dart_hit(hit_x, hit_y, source="ai")
+                    ai_next_throw_frame = ai_frame_count + ai_throw_delay_frames
+            else:
+                # Get new dart hits (event-based: only when dart transitions from [-1, -1] to [x, y])
+                dart_hits = engine.get_dart_hits()
+                for _, dart_x, dart_y in dart_hits:
+                    process_single_dart_hit(dart_x, dart_y, source="human")
+
+        if (
+            game_state == GAME_STATE_PLAYING
+            and waiting_for_next_turn
+            and ai_auto_continue_frame >= 0
+            and ai_frame_count >= ai_auto_continue_frame
+            and _is_ai_turn()
+        ):
+            _perform_player_continue_switch()
 
         # Update dartboard effects
         dartboard.update_retro_effect()

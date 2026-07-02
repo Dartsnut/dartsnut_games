@@ -328,9 +328,12 @@ class StateRenderer:
         sfx_status = (
             "ON" if (game_state and getattr(game_state, "sfx_enabled", True)) else "OFF"
         )
+        ai_level = getattr(game_state, "ai_level", 0) if game_state else 0
+        ai_status = "OFF" if ai_level == 0 else str(ai_level)
         options = [
             ("BGM", ["ON", "OFF"], bgm_status),
             ("SFX", ["ON", "OFF"], sfx_status),
+            ("AI", ["OFF"] + [str(i) for i in range(1, 19)], ai_status),
         ]
 
         # Draw each option

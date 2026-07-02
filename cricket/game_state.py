@@ -55,6 +55,8 @@ class GameState:
         # Audio settings (Cricket-only build): BGM and SFX toggles
         self.bgm_enabled: bool = True
         self.sfx_enabled: bool = True
+        self.ai_level: int = 0
+        self.ai_player_index: int = 1
 
         # Settings navigation
         self.settings_selected_option = (
@@ -366,40 +368,69 @@ class GameState:
     def navigate_settings_down(self) -> None:
         """Navigate down in settings menu"""
         if self.current_state == GameStateEnum.SETTINGS:
-            # Cricket-only: two basic options (indices 0..1)
-            if self.settings_selected_option < 1:
+            # Cricket-only: BGM/SFX/AI (indices 0..2)
+            if self.settings_selected_option < 2:
                 self.settings_selected_option += 1
                 self._update_settings_selected_value()
 
     def navigate_settings_left(self) -> None:
         """Navigate left in settings menu (previous value)"""
         if self.current_state == GameStateEnum.SETTINGS:
-            # Cricket-only: toggle flags based on selected option
+            # Cricket-only: toggle flags / cycle AI level
             if self.settings_selected_option == 0:
                 self.bgm_enabled = not self.bgm_enabled
             elif self.settings_selected_option == 1:
                 self.sfx_enabled = not self.sfx_enabled
+            elif self.settings_selected_option == 2:
+                self.ai_level = 18 if self.ai_level == 0 else self.ai_level - 1
+            self._update_settings_selected_value()
 
     def navigate_settings_right(self) -> None:
         """Navigate right in settings menu (next value)"""
         if self.current_state == GameStateEnum.SETTINGS:
-            # Cricket-only: toggle flags based on selected option
+            # Cricket-only: toggle flags / cycle AI level
             if self.settings_selected_option == 0:
                 self.bgm_enabled = not self.bgm_enabled
             elif self.settings_selected_option == 1:
                 self.sfx_enabled = not self.sfx_enabled
+            elif self.settings_selected_option == 2:
+                self.ai_level = 0 if self.ai_level == 18 else self.ai_level + 1
+            self._update_settings_selected_value()
 
     def _update_settings_selected_value(self) -> None:
-        """Cricket-only: no per-option value index needed"""
-        self.settings_selected_value = 0
+        """Update selected value index for current Cricket settings row."""
+        if self.settings_selected_option == 0:
+            self.settings_selected_value = 0 if self.bgm_enabled else 1
+        elif self.settings_selected_option == 1:
+            self.settings_selected_value = 0 if self.sfx_enabled else 1
+        elif self.settings_selected_option == 2:
+            self.settings_selected_value = self.ai_level
+        else:
+            self.settings_selected_value = 0
 
     def _get_current_option_values(self) -> List:
-        """Cricket-only: no selectable values from game mode"""
+        """Return values for current Cricket settings row."""
+        if self.settings_selected_option in (0, 1):
+            return ["ON", "OFF"]
+        if self.settings_selected_option == 2:
+            return ["OFF"] + [str(i) for i in range(1, 19)]
         return []
 
     def _apply_settings_change(self) -> None:
         """Cricket-only: no game-mode settings to apply"""
         return
+
+    def is_ai_enabled(self) -> bool:
+        """Return True when AI opponent is enabled."""
+        return self.ai_level > 0
+
+    def is_ai_turn(self) -> bool:
+        """Return True when current turn should be played by AI."""
+        return (
+            self.current_state == GameStateEnum.PLAYING
+            and self.is_ai_enabled()
+            and self.current_player == self.ai_player_index
+        )
 
     def switch_player(self) -> None:
         """Switch to the next player"""

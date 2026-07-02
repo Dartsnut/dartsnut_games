@@ -1,9 +1,9 @@
 {
   "id": "savingthehostage",
   "type": "game",
-  "name": "Saving the hostage",
+  "name": "Hostage Rescue",
   "author": "Dartsnut Team",
-  "version": "1.0.1",
+  "version": "1.0.4",
   "description": "A story-based, level-style mini-game focused on rescuing a hostage.",
   "size": [
     128,

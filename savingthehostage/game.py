@@ -1376,8 +1376,6 @@ class Game:
         # Skip dart processing during reload sequence
         if self.reload_active:
             # Still handle buttons during reload
-            if buttons.get("btn_a") and self.game_state == 1:
-                self.scores = [0, 0]
             if buttons.get("btn_down"):
                 self.stage_manager.next_stage()
                 self._reset_stage()
@@ -1557,8 +1555,6 @@ class Game:
                     # Hostage hit sound
                     self._play_sfx(self.sfx_hostage)
 
-        if buttons.get("btn_a") and self.game_state == 1:
-            self.scores = [0, 0]
         if buttons.get("btn_down"):
             self.stage_manager.next_stage()
             self._reset_stage()

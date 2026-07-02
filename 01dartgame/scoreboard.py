@@ -20,47 +20,26 @@ class Scoreboard:
         self.score_board_blue = pygame.image.load(
             os.path.join(DIRNAME, "Scoreboard Player Blue.png")
         ).convert()
-        # Cricket mode scoreboard image
-        self.score_board_cricket = pygame.image.load(
-            os.path.join(DIRNAME, "Cricket Points.png")
-        ).convert()
 
-    def draw(self, player, player_scores, shots, game_mode, player_hits=None):
+    def draw(self, player, player_scores, shots):
         """Draw the scoreboard with current game state"""
         self.surface.fill((0, 0, 0, 0))
 
-        # Draw background based on game mode and current player
-        if getattr(game_mode, "name", None) == "Cricket":
-            self.surface.blit(self.score_board_cricket, (0, 0))
+        # Draw background based on current player
+        if player == 0:
+            self.surface.blit(self.score_board_red, (0, 0))
         else:
-            if player == 0:
-                self.surface.blit(self.score_board_red, (0, 0))
-            else:
-                self.surface.blit(self.score_board_blue, (0, 0))
+            self.surface.blit(self.score_board_blue, (0, 0))
 
         # Draw current player score
         font = _get_font(27)
-        if game_mode.name == "Cricket" and player_hits:
-            text_surface = font.render(
-                str(player_scores[player]), False, (255, 255, 255)
-            )
-        else:
-            text_surface = font.render(
-                str(player_scores[player]), False, (255, 255, 255)
-            )
+        text_surface = font.render(str(player_scores[player]), False, (255, 255, 255))
         text_rect = text_surface.get_rect(center=(46, 10))
         self.surface.blit(text_surface, text_rect)
 
         # Draw opponent score
         font = _get_font(15)
-        if game_mode.name == "Cricket" and player_hits:
-            text_surface = font.render(
-                str(player_scores[1 - player]), False, (255, 255, 255)
-            )
-        else:
-            text_surface = font.render(
-                str(player_scores[1 - player]), False, (255, 255, 255)
-            )
+        text_surface = font.render(str(player_scores[1 - player]), False, (255, 255, 255))
         text_rect = text_surface.get_rect(center=(48, 27))
         self.surface.blit(text_surface, text_rect)
 

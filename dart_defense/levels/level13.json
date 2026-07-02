@@ -1,0 +1,137 @@
+{
+  "window": {
+    "width": 128,
+    "height": 160
+  },
+  "path": [
+    [
+      0,
+      7
+    ],
+    [
+      3,
+      7
+    ],
+    [
+      3,
+      5
+    ],
+    [
+      0,
+      5
+    ],
+    [
+      0,
+      3
+    ],
+    [
+      3,
+      3
+    ]
+  ],
+  "enemy_types": {
+    "basic": {
+      "speed": 37.0,
+      "max_hp": 10
+    },
+    "swift": {
+      "speed": 53.0,
+      "max_hp": 8
+    },
+    "brute": {
+      "speed": 23.0,
+      "max_hp": 29
+    }
+  },
+  "waves": [
+    {
+      "enemy_type": "swift",
+      "count": 25,
+      "spawn_interval": 0.72
+    },
+    {
+      "enemy_type": "brute",
+      "count": 29,
+      "spawn_interval": 0.69
+    },
+    {
+      "enemy_type": "basic",
+      "count": 33,
+      "spawn_interval": 0.67
+    },
+    {
+      "enemy_type": "swift",
+      "count": 37,
+      "spawn_interval": 0.65
+    }
+  ],
+  "tower_spawns": [
+    {
+      "col": 1,
+      "row": 6,
+      "tower_type": "archer",
+      "tower_level": 2,
+      "range": 53.2,
+      "fire_rate": 1.156,
+      "damage": 1
+    },
+    {
+      "col": 2,
+      "row": 4,
+      "tower_type": "frost",
+      "tower_level": 1,
+      "range": 50.5,
+      "fire_rate": 1.18,
+      "damage": 1
+    },
+    {
+      "col": 0,
+      "row": 2,
+      "tower_type": "cannon",
+      "tower_level": 1,
+      "range": 53.9,
+      "fire_rate": 0.776,
+      "damage": 2
+    },
+    {
+      "col": 3,
+      "row": 0,
+      "tower_type": "lightning",
+      "tower_level": 1,
+      "range": 55.2,
+      "fire_rate": 1.28,
+      "damage": 1
+    }
+  ],
+  "upgrade_milestones": [
+    {
+      "kill_points": 18,
+      "type": "spawn_tower"
+    },
+    {
+      "kill_points": 37,
+      "type": "spawn_tower"
+    },
+    {
+      "kill_points": 59,
+      "type": "spawn_tower"
+    },
+    {
+      "kill_points": 76,
+      "type": "tower_stat",
+      "damage_multiplier": 1.28
+    },
+    {
+      "kill_points": 93,
+      "type": "tower_stat",
+      "fire_rate_multiplier": 1.224
+    },
+    {
+      "kill_points": 110,
+      "type": "aoe",
+      "radius_multiplier": 1.2,
+      "damage_multiplier": 1.12
+    }
+  ],
+  "lives": 8
+}

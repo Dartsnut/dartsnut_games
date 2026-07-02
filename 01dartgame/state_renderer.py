@@ -331,6 +331,8 @@ class StateRenderer:
         sfx_status = (
             "ON" if (game_state and getattr(game_state, "sfx_enabled", True)) else "OFF"
         )
+        ai_level = getattr(game_state, "ai_level", 0) if game_state else 0
+        ai_status = "OFF" if ai_level == 0 else str(ai_level)
         options = [
             ("Game", game_mode.available_variants, game_mode.game_variant),
             ("In", game_mode.available_in_options, game_mode.in_option),
@@ -338,17 +340,18 @@ class StateRenderer:
             ("Bull", game_mode.available_bull_options, game_mode.bull_option),
             ("BGM", ["ON", "OFF"], bgm_status),
             ("SFX", ["ON", "OFF"], sfx_status),
+            ("AI", ["OFF"] + [str(i) for i in range(1, 19)], ai_status),
         ]
 
         # Draw each option
         for i, (option_name, values, current_value) in enumerate(options):
-            y_pos = 40 + i * 13
+            y_pos = 34 + i * 12
 
             # Highlight selected option
             if i == selected_option:
-                # Draw selection background aligned to row height (13px)
-                pygame.draw.rect(target, (0, 100, 150), (10, y_pos, 108, 13), 0)
-                pygame.draw.rect(target, (0, 200, 255), (10, y_pos, 108, 13), 1)
+                # Draw selection background aligned to row height
+                pygame.draw.rect(target, (0, 100, 150), (10, y_pos, 108, 12), 0)
+                pygame.draw.rect(target, (0, 200, 255), (10, y_pos, 108, 12), 1)
                 text_color = (255, 255, 255)
             else:
                 text_color = (200, 200, 200)
@@ -358,7 +361,7 @@ class StateRenderer:
             option_surface = self.font.render(option_text, False, text_color)
             option_rect = option_surface.get_rect()
             option_rect.left = 15
-            option_rect.centery = y_pos + 6
+            option_rect.centery = y_pos + 5
             target.blit(option_surface, option_rect)
 
             # Draw current value
@@ -366,7 +369,7 @@ class StateRenderer:
             value_surface = self.font.render(value_text, False, text_color)
             value_rect = value_surface.get_rect()
             value_rect.right = 110
-            value_rect.centery = y_pos + 6
+            value_rect.centery = y_pos + 5
             target.blit(value_surface, value_rect)
 
             # Draw navigation arrows for selected option
@@ -376,7 +379,7 @@ class StateRenderer:
                 left_surface = self.font.render(left_arrow, False, (255, 255, 0))
                 left_rect = left_surface.get_rect()
                 left_rect.right = value_rect.left - 5
-                left_rect.centery = y_pos + 6
+                left_rect.centery = y_pos + 5
                 target.blit(left_surface, left_rect)
 
                 # Right arrow
@@ -384,7 +387,7 @@ class StateRenderer:
                 right_surface = self.font.render(right_arrow, False, (255, 255, 0))
                 right_rect = right_surface.get_rect()
                 right_rect.left = value_rect.right + 5
-                right_rect.centery = y_pos + 6
+                right_rect.centery = y_pos + 5
                 target.blit(right_surface, right_rect)
 
     def _render_basic_settings(self, target, game_mode):

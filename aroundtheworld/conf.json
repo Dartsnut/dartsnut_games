@@ -3,7 +3,7 @@
   "type": "game",
   "name": "A round the world",
   "author": "Dartsnut team",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "A practice/competition mode where players must hit numbers 1 through 20 in sequential order.",
   "size": [
     128,

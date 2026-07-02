@@ -1,12 +1,7 @@
 from enum import Enum
-from typing import List, Optional, Dict, Any, cast, Union, Tuple
-from dataclasses import dataclass, field
-from game_modes import GameMode, StandardMode, CricketMode
-from typing import TYPE_CHECKING, Optional
-
-
-if TYPE_CHECKING:
-    from game_modes import CricketMode as CricketModeType
+from typing import List, Optional, Dict, Any, Union, Tuple
+from dataclasses import dataclass
+from game_modes import GameMode, StandardMode
 
 
 class GameStateEnum(Enum):
@@ -66,8 +61,6 @@ class PlayerData:
     double_in_satisfied: bool = False
     # Score at the start of the current turn (for bust reset functionality)
     turn_start_score: int = 0
-    # Hits at the start of the current turn (for cricket mode reset functionality)
-    turn_start_hits: Dict[int, int] = field(default_factory=dict)
 
     def __post_init__(self):
         pass
@@ -147,6 +140,12 @@ class GameState:
         # SFX toggle state
         self.sfx_enabled = True  # SFX starts enabled by default
 
+        # AI opponent configuration (x01 only)
+        # ai_level: 0 = OFF, 1..18 = enabled skill levels
+        self.ai_level = 0
+        # AI controls Player 2 (index 1) by default
+        self.ai_player_index = 1
+
         # Bust behavior configuration
         # True: busted player's score goes back to start of turn
         # False: busted player's score goes back to before the busting dart (current behavior)
@@ -161,12 +160,7 @@ class GameState:
         self.players = []
 
         for i in range(2):
-            if isinstance(self.game_mode, CricketMode):
-                hits = self.game_mode.get_initial_hits()
-                player_data = PlayerData(score=initial_scores[i], hits=hits, shots=[])
-            else:
-                player_data = PlayerData(score=initial_scores[i], hits={}, shots=[])
-
+            player_data = PlayerData(score=initial_scores[i], hits={}, shots=[])
             self.players.append(player_data)
 
     def change_state(self, new_state: GameStateEnum) -> None:
@@ -211,16 +205,11 @@ class GameState:
 
     def _on_enter_playing(self) -> None:
         """Handle entering the playing state"""
-        # Set the turn start score and hits for the current player
+        # Set the turn start score for the current player
         current_player = self.players[self.current_player]
         current_player.turn_start_score = current_player.score
-        # For cricket mode, also track hits at turn start
-        current_player.turn_start_hits = current_player.hits.copy()
         print(
             f"[DEBUG] Turn start score set to {current_player.turn_start_score} for player {self.current_player}"
-        )
-        print(
-            f"[DEBUG] Turn start hits set to {current_player.turn_start_hits} for player {self.current_player}"
         )
 
         # Add Player Ready effect when starting a new turn (2 second duration)
@@ -285,7 +274,7 @@ class GameState:
             print(f"[DEBUG] Shot ignored - invalid negative score {score}")
             return False, None
 
-        # Check if player has already thrown 3 darts (both 501 and cricket modes)
+        # Check if player has already thrown 3 darts
         current_player = self.players[self.current_player]
         if len(current_player.shots) >= 3:
             print(
@@ -300,12 +289,8 @@ class GameState:
         # Process shot based on game mode
         try:
             sound_name = None
-            if getattr(self.game_mode, "name", None) == "Cricket":
-                print(f"[DEBUG] Processing cricket shot")
-                self._process_cricket_shot(score)
-            else:
-                print(f"[DEBUG] Processing standard shot")
-                sound_name = self._process_standard_shot(score)
+            print(f"[DEBUG] Processing standard shot")
+            sound_name = self._process_standard_shot(score)
 
             # Check win condition
             if self._check_win_condition():
@@ -377,142 +362,13 @@ class GameState:
             player.score = new_score
             return None
 
-    def _process_cricket_shot(self, score: int) -> None:
-        """Process a shot in cricket mode"""
-        if not getattr(self.game_mode, "name", None) == "Cricket":
-            return
-
-        player = self.players[self.current_player]
-
-        # In cricket, we need to determine the base number from the score
-        # The score could be single (×1), double (×2), or triple (×3)
-        base_number = None
-
-        # For type-checker: treat game_mode as CricketMode within this branch
-        gm = cast("CricketModeType", self.game_mode)
-
-        # Check if score is a cricket target (20, 19, 18, 17, 16, 15, 25)
-        if score in gm.cricket_targets:
-            base_number = score
-        else:
-            # Check if score is a multiple of a cricket target
-            for target in gm.cricket_targets:
-                if score % target == 0 and score // target in [
-                    1,
-                    2,
-                    3,
-                ]:  # Single, double, or triple
-                    base_number = target
-                    break
-
-        if base_number is not None:
-            # Increment hit count for this target
-            # Defensive: initialize counter if missing to avoid KeyError
-            if base_number not in player.hits:
-                player.hits[base_number] = 0
-            player.hits[base_number] += 1
-            print(
-                f"[DEBUG] Cricket: {base_number} hit {player.hits[base_number]} times (score was {score})"
-            )
-
-            # Award points for closing a number (3rd hit) or getting extra hits after closing
-            if player.hits[base_number] >= gm.hits_needed:
-                # Award points for this hit (either closing or extra)
-                player.score += score  # Award the actual score, not just base number
-                print(
-                    f"[DEBUG] Cricket: Awarded {score} points for {base_number} (total score: {player.score})"
-                )
-            else:
-                print(
-                    f"[DEBUG] Cricket: {base_number} needs {gm.hits_needed - player.hits[base_number]} more hits to close"
-                )
-
-            # Debug: print both players' hit maps in target order (20,19,18,17,16,15,25)
-            try:
-                order = [20, 19, 18, 17, 16, 15, 25]
-                p0 = self.players[0].hits if len(self.players) > 0 else {}
-                p1 = self.players[1].hits if len(self.players) > 1 else {}
-                p0_str = " ".join([f"{t}:{p0.get(t, 0)}" for t in order])
-                p1_str = " ".join([f"{t}:{p1.get(t, 0)}" for t in order])
-                print(f"[DEBUG] Cricket Hits - P1 [{p0_str}] | P2 [{p1_str}]")
-            except Exception:
-                pass
-        else:
-            print(f"[DEBUG] Cricket: Score {score} is not a cricket target")
-
-    def _reset_cricket_turn(self) -> None:
-        """Reset cricket mode player to turn start state (for potential future bust functionality)"""
-        if not getattr(self.game_mode, "name", None) == "Cricket":
-            return
-
-        player = self.players[self.current_player]
-        # Reset score and hits to turn start values
-        player.score = player.turn_start_score
-        player.hits = player.turn_start_hits.copy()
-        # Clear all shots from this turn
-        player.shots.clear()
-        # Fill remaining darts to mark turn as finished
-        while len(player.shots) < 3:
-            player.shots.append(0)
-
-        print(
-            f"[DEBUG] Cricket turn reset - score: {player.turn_start_score}, hits: {player.turn_start_hits}"
-        )
-
     def _check_win_condition(self) -> bool:
         """Check if the current player has won"""
-        if getattr(self.game_mode, "name", None) == "Cricket":
-            print("[DEBUG] Cricket mode win check - bypassing")
-            # Bypass winning logic for Cricket mode for now
-            return False
-        else:
-            return self._check_standard_win()
+        return self._check_standard_win()
 
     def _check_standard_win(self) -> bool:
         """Check win condition for standard mode"""
         return self.players[self.current_player].score == 0
-
-    def _check_cricket_win(self) -> bool:
-        """Check win condition for cricket mode"""
-        if not getattr(self.game_mode, "name", None) == "Cricket":
-            return False
-
-        current_player = self.players[self.current_player]
-        opponent = self.players[1 - self.current_player]
-
-        gm = cast("CricketModeType", self.game_mode)
-
-        # Check if current player has closed all numbers
-        all_closed = all(
-            current_player.hits[target] >= gm.hits_needed
-            for target in gm.cricket_targets
-        )
-
-        print(f"[DEBUG] Cricket win check - Player {self.current_player + 1}:")
-        print(f"[DEBUG]   Score: {current_player.score}")
-        print(f"[DEBUG]   Hits: {current_player.hits}")
-        print(f"[DEBUG]   All closed: {all_closed}")
-
-        if all_closed:
-            # Check if opponent has closed all numbers too
-            opponent_closed = all(
-                opponent.hits[target] >= gm.hits_needed for target in gm.cricket_targets
-            )
-
-            print(f"[DEBUG]   Opponent all closed: {opponent_closed}")
-
-            if opponent_closed:
-                # Both closed - check points
-                print(
-                    f"[DEBUG]   Both closed - checking points: {current_player.score} vs {opponent.score}"
-                )
-                return current_player.score > opponent.score
-            else:
-                # Only current player closed - they win
-                print(f"[DEBUG]   Only current player closed - they win!")
-                return True
-
-        return False
 
     def switch_game_mode(self) -> None:
         """Mode switching disabled; use CLI argument --mode to choose at startup."""
@@ -565,7 +421,7 @@ class GameState:
     def navigate_settings_down(self) -> None:
         """Navigate down in settings menu"""
         if self.current_state == GameStateEnum.SETTINGS:
-            if self.settings_selected_option < 5:  # 6 options total (0-5)
+            if self.settings_selected_option < 6:  # 7 options total (0-6)
                 self.settings_selected_option += 1
                 self._update_settings_selected_value()
 
@@ -636,6 +492,8 @@ class GameState:
                 self.settings_selected_value = 0 if self.bgm_enabled else 1
             elif self.settings_selected_option == 5:  # SFX ON/OFF
                 self.settings_selected_value = 0 if self.sfx_enabled else 1
+            elif self.settings_selected_option == 6:  # AI level OFF/1..18
+                self.settings_selected_value = self.ai_level
 
     def _get_current_option_values(self) -> List:
         """Get the values for the currently selected option"""
@@ -650,6 +508,8 @@ class GameState:
                 return self.game_mode.available_bull_options
             elif self.settings_selected_option in (4, 5):  # BGM/SFX
                 return ["ON", "OFF"]
+            elif self.settings_selected_option == 6:  # AI level
+                return ["OFF"] + [str(i) for i in range(1, 19)]
         return []
 
     def _apply_settings_change(self) -> None:
@@ -682,6 +542,24 @@ class GameState:
                     print(
                         f"[DEBUG] Settings change: SFX -> {'ON' if self.sfx_enabled else 'OFF'}"
                     )
+                elif self.settings_selected_option == 6:  # AI OFF/1..18
+                    self.ai_level = 0 if new_value == "OFF" else int(new_value)
+                    print(
+                        f"[DEBUG] Settings change: AI -> {'OFF' if self.ai_level == 0 else self.ai_level}"
+                    )
+
+    def is_ai_enabled(self) -> bool:
+        """Return True when AI opponent is enabled."""
+        return self.ai_level > 0
+
+    def is_ai_turn(self) -> bool:
+        """Return True when current turn should be played by AI."""
+        return (
+            self.current_state == GameStateEnum.PLAYING
+            and isinstance(self.game_mode, StandardMode)
+            and self.is_ai_enabled()
+            and self.current_player == self.ai_player_index
+        )
 
     def switch_player(self) -> None:
         """Switch to the next player"""
@@ -792,18 +670,17 @@ class GameState:
             )
             sound_name = "lowton"
 
-        # Check for close call (within 20 points of winning in standard mode)
-        if getattr(self.game_mode, "name", None) != "Cricket":
-            if 0 < current_player.score <= 20 and not current_player.score < 0:
-                if not has_active(TurnEffectType.CLOSE_CALL, self.current_player):
-                    self.turn_effects.add_effect(
-                        TurnEffectType.CLOSE_CALL,
-                        self.current_player,
-                        current_time,
-                        f"Close Call! {current_player.score} left",
-                        (255, 165, 0),  # Orange
-                    )
-                # No specific sound for close call; leave sound_name as-is
+        # Check for close call (within 20 points of winning)
+        if 0 < current_player.score <= 20 and not current_player.score < 0:
+            if not has_active(TurnEffectType.CLOSE_CALL, self.current_player):
+                self.turn_effects.add_effect(
+                    TurnEffectType.CLOSE_CALL,
+                    self.current_player,
+                    current_time,
+                    f"Close Call! {current_player.score} left",
+                    (255, 165, 0),  # Orange
+                )
+            # No specific sound for close call; leave sound_name as-is
 
         # Return whichever sound was determined above (or None)
         return sound_name
